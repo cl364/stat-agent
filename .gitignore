@@ -1,0 +1,17 @@
+# 运行数据（你的文件、缓存、导出）不进仓库
+work/
+out/
+demo/*.mp4
+*.pyc
+__pycache__/
+.venv/
+*.log
+
+# 本地环境
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# 演示素材里的临时产物
+demo/preview*/

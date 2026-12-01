@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统计年鉴智能填报系统 · Document AI｜张莉晗</title>
+<meta name="description" content="把统计年鉴扫描页自动还原成「地区 × 年份」表格并写回 Excel 模板，本地离线运行。">
+<style>
+  :root{
+    --ink:#1f2937; --grey:#6b7280; --light:#9aa3af; --accent:#0f766e;
+    --soft:#eef6f4; --line:#e5e9ef; --bg:#fbfcfd;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  header{padding:72px 0 40px;border-bottom:1px solid var(--line);background:#fff}
+  .kicker{letter-spacing:.22em;font-size:11px;color:var(--light);margin-bottom:14px}
+  h1{font-size:clamp(26px,4vw,40px);line-height:1.25;margin:0 0 14px;letter-spacing:.5px}
+  h1 small{display:block;font-size:15px;font-weight:400;color:var(--accent);letter-spacing:0;margin-top:10px}
+  .lead{font-size:16px;color:#374151;max-width:760px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}
+  .badge{font-size:11.5px;color:var(--accent);background:var(--soft);border:1px solid #d6ece7;
+         border-radius:999px;padding:3px 11px}
+  .linkrow{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;font-size:13.5px}
+
+  section{padding:56px 0;border-bottom:1px solid var(--line)}
+  h2{font-size:13px;letter-spacing:.18em;color:var(--accent);margin:0 0 20px;font-weight:700}
+  h3{font-size:19px;margin:34px 0 10px}
+  h3:first-of-type{margin-top:0}
+  p{margin:0 0 14px}
+  .muted{color:var(--grey)}
+
+  figure{margin:26px 0}
+  figure img{width:100%;display:block;border:1px solid var(--line);border-radius:10px;
+             box-shadow:0 8px 26px rgba(15,23,42,.06)}
+  figcaption{font-size:12.5px;color:var(--grey);margin-top:10px;text-align:center}
+
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:8px 0 6px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 18px 16px}
+  .card .big{font-size:26px;font-weight:700;color:var(--accent);letter-spacing:.5px}
+  .card .small{font-size:12.5px;color:var(--grey);margin-top:4px}
+
+  ol.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;
+           gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+  ol.steps li{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+  ol.steps li::before{counter-increment:s;content:"0" counter(s);color:var(--accent);
+                      font-size:12px;font-weight:700;letter-spacing:.1em}
+  ol.steps b{display:block;margin:6px 0 6px;font-size:15px}
+  ol.steps span{font-size:12.5px;color:var(--grey);line-height:1.65}
+
+  .note{background:var(--soft);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;
+        padding:16px 18px;font-size:14px;color:#134e4a}
+  pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:16px 18px;overflow:auto;
+      font-size:13px;line-height:1.7}
+  code{font-family:ui-monospace,Consolas,monospace}
+  .two{display:grid;gap:26px;grid-template-columns:1fr 1fr}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+
+  footer{padding:46px 0 60px;color:var(--grey);font-size:13.5px}
+  .who{border-top:1px solid var(--line);margin-top:40px;padding-top:22px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="kicker">DOCUMENT AI　·　独立开发　·　2026.06 — 2026.07</div>
+    <h1>统计年鉴智能填报系统
+      <small>扫描件 → 结构化表格 → 按城市与年份回填 Excel 模板</small>
+    </h1>
+    <p class="lead">年鉴数据是「地区 × 年份」的二维表：18 个地级市、21 个年份。数字躺在扫描版 PDF 里，
+      要进到一个排好版式的 Excel，只能一格一格手抄——一个指标 378 个数字，抄完还要核对。
+      这个系统把这条链路自动化，并且每个数字都能查到它来自哪个文件、第几页。</p>
+    <div class="badges">
+      <span class="badge">Python</span>
+      <span class="badge">PP-OCR / onnxruntime</span>
+      <span class="badge">pdfplumber</span>
+      <span class="badge">openpyxl</span>
+      <span class="badge">原生 JS 单页界面</span>
+      <span class="badge">100% 离线</span>
+      <span class="badge">≈7,100 行</span>
+    </div>
+    <div class="linkrow">
+      <a href="https://github.com/cl364/stat-agent">→ GitHub 源码</a>
+      <a href="#how">→ 处理链路</a>
+      <a href="#why">→ 为什么不用大模型</a>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>界面</h2>
+    <figure>
+      <img src="img/main.png" alt="主界面">
+      <figcaption>左边拖入扫描页与目标表，右边按来源文件分组列出还原出的表，下方是可直接勾选、写回的汇总视图</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>处理链路</h2>
+    <ol class="steps">
+      <li><b>判质量</b><span>0–1 质量分（汉字占比 / 常用字覆盖 / 中英混杂），低于 0.45 才转 OCR</span></li>
+      <li><b>认字</b><span>PP-OCR（onnxruntime）本地推理；系统 OCR 会把 1116.33 读成 111633，弃用</span></li>
+      <li><b>还原表</b><span>数字锚点定列 + 表头堆叠 + 单位传播，应对合并单元格 / 无线框 / 双语表头</span></li>
+      <li><b>对实体</b><span>顺序约束 + 相似度打分，自动纠正地名并剔除噪声行</span></li>
+      <li><b>写回</b><span>城市对行、年份对列；多源冲突消解，逐格记录来源文件与页码</span></li>
+    </ol>
+
+    <h3>三个有代表性的设计</h3>
+    <div class="two">
+      <div>
+        <p><b>质量门控</b><br>有些 PDF 带文字层，但那是厂商用劣质 OCR 生成的，满是乱码——直接读比不读更糟。给每页打 0–1 质量分，低于 0.45 才走 OCR。实测一本 712 页的年鉴，质量只有 0.14 的页面被正确挑出来重新识别。</p>
+        <p><b>数字锚定的表格还原</b><br>通用表格模型依赖框线，年鉴偏偏经常没框线。换个思路：数字的排列本身就是最可靠的信号——把数字单元格的中心点聚类成列，列左边那片文字自然就是行标签。</p>
+      </div>
+      <div>
+        <p><b>地名自纠正</b><br>OCR 最容易把地名抠错：鹤璧、正顶山、开市、三门映市。这些行名对不上模板，导入时就静默少几行。用「顺序约束 + 相似度」对齐：城市顺序固定，错字靠相似度补，实在认不出就整行丢弃。</p>
+        <p class="note">这一项让一次批量导入的有效数据格从 <b>179 → 195（+9%）</b>，18 个市全部命中模板行。</p>
+      </div>
+    </div>
+
+    <figure>
+      <img src="img/cityfix.png" alt="城市名纠正">
+      <figcaption>纠正后的行名全部是标准市名；纯噪声行被直接丢弃</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>可解释性</h2>
+    <figure>
+      <img src="img/preflight.png" alt="预演">
+      <figcaption>写入前可以「预演」：不下载文件，先算出每张表会落多少格、为什么是 0</figcaption>
+    </figure>
+    <figure>
+      <img src="img/template.png" alt="按模板铺开">
+      <figcaption>也可以按模板结构直接铺开：绿格已填、红格未找到，点格子能看来源页码</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap">
+    <h2>为什么不用大模型</h2>
+    <p>数字必须<b>可复现、可逐格溯源</b>，幻觉在这里是硬伤——错一位，整张表就废。
+      所以「数字抽取」全部交给确定性管线（OCR + 规则 + 模糊匹配），
+      只在「名字像不像」这种语义模糊的地方用相似度算法。</p>
+    <p class="muted">如果要升级：加一层 LLM 做规划与工具选择，真正的数字抽取仍然走现有确定性管线。</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>结果</h2>
+    <div class="grid">
+      <div class="card"><div class="big">≈7,100</div><div class="small">行代码（后端 15 模块 + 前端 + 测试）</div></div>
+      <div class="card"><div class="big">18 × 21</div><div class="small">378 个观测，逐格核对全部命中</div></div>
+      <div class="card"><div class="big">179 → 195</div><div class="small">批量导入有效格（+9%）</div></div>
+      <div class="card"><div class="big">170s → 0.2s</div><div class="small">删除文件 / 切换目标表耗时</div></div>
+      <div class="card"><div class="big">40 + 22</div><div class="small">单元测试 + 接口回归，全绿</div></div>
+      <div class="card"><div class="big">0 元</div><div class="small">离线运行，零 API 成本</div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>本地运行</h2>
+    <pre><code>pip install -r requirements.txt
+python -m server        # 自动打开 http://127.0.0.1:8777/</code></pre>
+    <p class="muted" style="margin-top:14px">Windows 可直接双击 <code>启动网站.bat</code>。数据全部留在本机 <code>work/</code> 目录，不上传任何地方。</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="who">
+      张莉晗　·　AI 应用工程师　·　<a href="https://cl364.github.io/zhang-lihan-resume/">线上简历</a>　·　
+      <a href="https://github.com/cl364/stat-agent">源码</a>
+      <div class="muted" style="margin-top:8px">本页为项目展示页，截图均来自真实运行界面。</div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+# 依赖（Windows / Python 3.10+）
+pdfplumber>=0.11      # PDF 表格与文字坐标
+pypdfium2>=4.0        # 把扫描页渲染成图（pdfplumber 的依赖，这里显式列出）
+openpyxl>=3.1         # 读写 xlsx，保留样式
+rapidfuzz>=3.0        # 指标名模糊匹配
+numpy>=1.24           # 扫描页图像分析
+Pillow>=10.0          # 图片预处理与渲染
+
+# OCR：扫描版 PDF / 照片必需。装了这个才能把「1491.19」认对
+rapidocr-onnxruntime>=1.3
+
+# 可选：系统自带 OCR（准确率不够，仅作备份）
+# winsdk>=1.0 ; sys_platform == "win32"
+
+# 仅生成测试样例时才需要：
+# reportlab

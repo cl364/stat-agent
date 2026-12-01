@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stat-agent · 年鉴数据填报</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="head">
+    <div class="brand">
+      <span class="logo">S</span>
+      <div>
+        <h1>年鉴数据填报</h1>
+        <p id="headline">把年鉴拖进左侧，右侧挑数据，下方看汇总表</p>
+      </div>
+    </div>
+    <div class="head-stats" id="headStats">
+      <span class="pill" id="pillRecords">0 条记录</span>
+      <span class="pill" id="pillInds">0 个指标</span>
+      <span class="pill" id="pillYears">—</span>
+    </div>
+    <div class="head-actions">
+      <label class="merge-chip" id="mergeChip" title="自动把同一指标不同年份的多张表合成一条时间序列（列=年份并集）">
+        <input type="checkbox" id="chkMerge" checked>
+        <span>跨年合并</span>
+        <b id="mergeCount">0</b>
+      </label>
+      <label class="year-input">年份
+        <input type="number" id="yearFrom" placeholder="起" min="1900" max="2100">
+        <span>–</span>
+        <input type="number" id="yearTo" placeholder="止" min="1900" max="2100">
+      </label>
+      <button class="btn ghost" id="btnReanalyze" title="重新读取所有来源文件">重新分析</button>
+      <button class="btn primary" id="btnExport" disabled>导出 Excel</button>
+    </div>
+  </header>
+
+  <aside class="left">
+    <div class="drop" id="dropSrc" data-role="source">
+      <div class="drop-icon">⤓</div>
+      <div class="drop-title">① 数据源</div>
+      <div class="drop-sub">年鉴 PDF / 扫描图片 / Excel</div>
+      <button class="btn small" id="btnPickSrc">选择文件</button>
+      <input type="file" id="fileInputSrc" multiple
+             accept=".pdf,.xlsx,.xlsm,.xls,.csv,.txt,.png,.jpg,.jpeg,.bmp,.webp" hidden>
+    </div>
+
+    <div class="drop tpl" id="dropTpl" data-role="template">
+      <div class="drop-icon">▦</div>
+      <div class="drop-title">② 目标表</div>
+      <div class="drop-sub">要写进去的 Excel</div>
+      <button class="btn small" id="btnPickTpl">选择 Excel</button>
+      <input type="file" id="fileInputTpl" accept=".xlsx,.xlsm,.xls" hidden>
+    </div>
+
+    <div class="section-title">
+      已载入 <span id="fileCount"></span>
+      <button class="btn tiny ghost clear-btn" id="btnClearSrc" title="一键清空所有数据源，目标表保留">
+        清空数据源
+      </button>
+    </div>
+    <div class="files" id="fileList">
+      <div class="empty-hint">还没有文件</div>
+    </div>
+
+    <div class="section-title">读取范围</div>
+    <div class="opts">
+      <label>页码范围
+        <input id="pageRange" placeholder="如 300-320，留空＝全部">
+      </label>
+      <label>缺省年份
+        <input id="yearHint" placeholder="如 2004，截面表用" inputmode="numeric">
+      </label>
+      <div class="opt-hint">扫描版 PDF 要逐页 OCR，约 2–4 秒/页。<br>整本 700 页先填页码范围，别硬等。</div>
+    </div>
+
+    <div class="section-title">目标表</div>
+    <div class="tpl-card" id="tplCard">
+      <div class="empty-hint">未设置。放一个 Excel 进来会自动识别。</div>
+    </div>
+
+    <button class="btn tiny ghost" id="btnClear">清空重来</button>
+  </aside>
+
+  <main class="right">
+    <div class="toolbar">
+      <div class="seg mode" id="modeSeg">
+        <button data-m="tables" class="on">还原表格</button>
+        <button data-m="fill">填进模板</button>
+      </div>
+      <input type="search" id="search" placeholder="搜索指标名…">
+      <div class="seg" id="filterSeg">
+        <button data-f="all" class="on">全部</button>
+        <button data-f="matched">已匹配目标表</button>
+        <button data-f="rich">年份较全</button>
+      </div>
+      <div class="grow"></div>
+      <button class="btn tiny" id="btnSelMatched">选中匹配项</button>
+      <button class="btn tiny ghost" id="btnSelNone">清空勾选</button>
+      <span class="sel-count" id="selCount">已选 0</span>
+    </div>
+
+    <div class="ind-list" id="indList">
+      <div class="empty-hint big">
+        <p>把年鉴 PDF 和目标 Excel 拖到左边</p>
+        <p class="dim">识别出的指标会出现在这里，勾选后填进下方汇总表</p>
+      </div>
+    </div>
+  </main>
+
+  <section class="bottom" id="bottomWrap">
+    <div class="splitter" id="splitter"></div>
+    <div class="bottom-head">
+      <div class="bh-left">
+        <h2>汇总表</h2>
+        <span class="bh-sub" id="tableSub">勾选右侧指标后自动生成</span>
+      </div>
+      <div class="legend">
+        <span><i class="sw filled"></i>已填</span>
+        <span><i class="sw kept"></i>原有值</span>
+        <span><i class="sw missing"></i>未找到</span>
+        <span><i class="sw conflict"></i>冲突</span>
+        <span><i class="sw manual"></i>手工</span>
+        <span><i class="sw skipped"></i>未勾选</span>
+        <span><i class="sw extra"></i>附加</span>
+      </div>
+      <div class="grow"></div>
+      <div class="bh-stats" id="tableStats"></div>
+      <button class="btn tiny" id="btnExportSel">导出选中</button>
+      <button class="btn tiny" id="btnBatch">批量写入…</button>
+      <button class="btn tiny primary" id="btnWrite">写入目标表…</button>
+    </div>
+    <div class="table-wrap" id="tableWrap">
+      <div class="empty-hint big"><p>汇总表是空的</p></div>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="batchModal" hidden>
+  <div class="modal-box" style="width:min(940px,94vw);height:min(74vh,720px)">
+    <div class="modal-head">
+      <span>批量写入：多张表 → 同一个工作簿</span>
+      <div class="grow"></div>
+      <button class="x" id="batchClose">×</button>
+    </div>
+    <div class="modal-body" style="background:#fff">
+      <div class="batch-list" id="batchList"></div>
+      <div class="batch-result" id="batchResult" hidden></div>
+    </div>
+    <div class="batch-foot">
+      <label class="bf-ow"><input type="checkbox" id="batchOverwrite"> 覆盖已有数值</label>
+      <span class="bf-hint" id="batchHint"></span>
+      <div class="grow"></div>
+      <button class="btn small ghost" id="batchDry" title="不下载文件，先算每张表会写多少格">预演</button>
+      <button class="btn small" id="batchCancel">取消</button>
+      <button class="btn small primary" id="batchGo">全部写入并下载</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="viewer" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <span id="viewerTitle">目标表</span>
+      <div class="grow"></div>
+      <button class="x" id="viewerClose">×</button>
+    </div>
+    <div class="modal-body" id="viewerBody"></div>
+  </div>
+</div>
+
+<div class="pop" id="writePop" hidden style="width:370px">
+  <div class="pop-head"><span>写入目标 Excel</span><button class="x" id="wpClose">×</button></div>
+  <div class="pop-body">
+    <div class="pop-cur" id="wpInfo"></div>
+    <div class="wp-row"><label>工作表</label><select id="wpSheetSel"></select></div>
+    <div class="wp-row"><label>写入年份</label><select id="wpYear"><option value="">按表内年份</option></select></div>
+    <div class="wp-row"><label>用哪一列</label><select id="wpCol"></select></div>
+    <div class="wp-row"><label><input type="checkbox" id="wpSmart" checked> 按城市/年份对齐</label></div>
+    <div class="wp-row" id="wpCellRow" style="display:none"><label>起始单元格</label><input id="wpCell" value="A1"></div>
+    <div class="wp-row"><label><input type="checkbox" id="wpOverwrite"> 覆盖已有数值</label></div>
+    <div class="pop-manual" style="margin-top:8px">
+      <button class="btn tiny primary" id="wpGo">写入并下载</button>
+      <button class="btn tiny ghost" id="wpCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="pop" id="pop" hidden>
+  <div class="pop-head"><span id="popTitle"></span><button class="x" id="popClose">×</button></div>
+  <div class="pop-body">
+    <div class="pop-cur" id="popCur"></div>
+    <div class="pop-cands" id="popCands"></div>
+    <div class="pop-manual">
+      <input id="popInput" type="text" inputmode="decimal" placeholder="手工输入数值">
+      <button class="btn tiny primary" id="popApply">应用</button>
+      <button class="btn tiny ghost" id="popClear">留空</button>
+      <button class="btn tiny ghost" id="popReset">恢复自动</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="progress" id="progress"><div class="bar" id="progressBar"></div><span id="progressText"></span></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
